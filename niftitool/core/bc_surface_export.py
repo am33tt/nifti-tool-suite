@@ -19,12 +19,17 @@ from typing import Iterable, Optional
 
 import numpy as np
 
-from . import accel
-
 try:
     import scipy.ndimage as ndi
 except Exception:
     ndi = None
+
+try:
+    from . import accel
+except ImportError:
+    # Loaded by file path, outside the package: the kernels used here have the
+    # same names and signatures in SciPy.
+    accel = ndi
 
 
 VALID_DIRECTIONS = {"+X", "-X", "+Y", "-Y", "+Z", "-Z"}
@@ -794,4 +799,4 @@ def export_nifti_boundary_region_as_stl(
         num_triangles=2 * len(quads),
         roi_index_min=tuple(int(v) for v in roi_index_min),
         roi_index_max=tuple(int(v) for v in roi_index_max),
-    )
+    )

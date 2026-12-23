@@ -546,6 +546,103 @@ _PERFORMANCE = Section("Performance and reproducibility", (
     ),
 ))
 
+_SCAN_CORRECTION = Section("Scan correction (raw scan to binary)", (
+    Topic(
+        "What it is for",
+        paragraphs(
+            "Five steps that turn a raw reconstruction into a binary volume. Use "
+            "them when one threshold has to separate materials that are close in "
+            "grey value, and stacked acquisitions, rings or beam hardening shift "
+            "the grey values by as much as that difference. 3D-printed concrete "
+            "is the typical case.",
+            "For a scan made in one piece with clearly separated phases, the "
+            "Beam Hardening, Porosity and Binarise tabs are simpler. Do not run "
+            "the Beam Hardening tab on a volume corrected here: it would correct "
+            "the same effect twice.",
+            "The run reads the open <code>.nii</code> file from disk and writes a "
+            "new file for every step. A compressed <code>.nii.gz</code> has to be "
+            "unpacked with <b>Gunzip</b> first, and the voxels must be equal in "
+            "all directions.",
+        ),
+        ("pipeline", "chain", "preprocessing", "concrete", "amct"),
+    ),
+    Topic(
+        "The five steps",
+        terms(
+            ("1. Binning", "Averages blocks of voxels, by default 2 x 2 x 2. "
+             "<code>_bin2.nii</code>"),
+            ("2. Axial normalisation", "Shifts and scales every slice so that air "
+             "and solid keep the same grey level along the scan. "
+             "<code>_znorm2.nii</code>"),
+            ("3. Depth and ring correction", "Removes the brightening near the "
+             "surface and the rings, and sets the background to 0. "
+             "<code>_corrected.nii</code>"),
+            ("4. Threshold by percentile", "Finds the grey value below which a "
+             "known fraction of the interior lies, and checks how that fraction "
+             "changes near the surface."),
+            ("5. Binarisation", "1 for load-bearing material, 0 elsewhere. Pieces "
+             "that share no face with the main body are removed. "
+             "<code>_binary.nii</code>"),
+        ),
+        ("binning", "normalisation", "stacked", "acquisition", "floating"),
+    ),
+    Topic(
+        "Settings that matter",
+        terms(
+            ("Suggest from scan", "Fits the sizes to the voxel size and shape of "
+             "the open scan. Tick the steps first, since binning changes the "
+             "voxel size of the later ones."),
+            ("Boundaries", "z positions in mm between stacked acquisitions. They "
+             "are detected from the air level; give them if the detected values "
+             "in the log are wrong. Vertical dotted lines mark them in the plots."),
+            ("Fraction below", "The share of the interior that is not "
+             "load-bearing, known from a reference specimen. The default 0.409 "
+             "belongs to one printed concrete and must be replaced for another "
+             "material. The result is a calibration, not a measured porosity."),
+            ("Threshold", "A value typed here is used instead of step 4."),
+            ("Air level", "Needed only if the scan was cropped so tightly that no "
+             "real air is left."),
+            ("Reference depth", "The interior level is measured deeper than this. "
+             "Lower it for parts less than about 15 mm thick."),
+        ),
+        ("segments", "threshold", "percentile", "porosity", "calibrated"),
+    ),
+    Topic(
+        "Checking the rings",
+        paragraphs(
+            "The ring correction depends on the centre of the rings, which is the "
+            "scanner axis and not the middle of the specimen. Open the <b>Rings</b> "
+            "plot after the run: the red cross must sit at the centre of the "
+            "circles in the left picture.",
+            "If it does not, enter <b>Near x,y,span</b> as x, y and a search "
+            "distance in voxels, for example <code>958, 895, 12</code>, and run "
+            "step 3 again. <b>Fit only</b> shows the plots without writing the "
+            "volume.",
+        ),
+        ("ring", "centre", "artefact", "axis"),
+    ),
+    Topic(
+        "Negative grey values",
+        paragraphs(
+            "The steps mark the background with 0, so the scan needs a scale "
+            "without negative values. If yours has them, as Hounsfield units do, "
+            "a constant is added at the first step and written to the log and to "
+            "<code>pipeline_run.json</code> as <code>grey_offset</code>. Subtract "
+            "it to compare a threshold with the original scale.",
+        ),
+        ("hu", "hounsfield", "offset"),
+    ),
+    Topic(
+        "Running it without the window",
+        paragraphs(
+            "The same steps run from a terminal in the software folder: "
+            "<code>python -m niftitool.cli run --nifti scan.nii</code>. "
+            "<code>python -m niftitool.cli run --help</code> lists the options.",
+        ),
+        ("command line", "batch", "script", "terminal"),
+    ),
+))
+
 #: Every section, in the order they appear in the Help window.
 SECTIONS: tuple[Section, ...] = (
     _GETTING_STARTED,
@@ -553,6 +650,7 @@ SECTIONS: tuple[Section, ...] = (
     _BACKGROUND,
     _BEAM_HARDENING,
     _BINARISE,
+    _SCAN_CORRECTION,
     _POROSITY,
     _SIMULATION,
     _VIEWS,

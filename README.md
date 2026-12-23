@@ -54,6 +54,7 @@ python run.py   # then open test_object.nii from the Viewer panel
 | Porosity | Automatic pore threshold, connected-component void analysis, size distribution, per-void table and CSV |
 | Binarise | The 0/1 indicator field the finite cell method integrates against, with the histogram and the cut it was made at |
 | Beam Hardening | Cupping profile against depth below the surface, fit, correction, before and after slices |
+| Scan Correction | Raw scan to binary volume in five steps: binning, axial normalisation, depth and ring correction, threshold by percentile, binarisation |
 | Metadata | Full header, affine, orientation, physical size |
 | Export | PDF report, boundary-surface STL, `simulation_input.json`, `export_info.json` |
 
@@ -63,7 +64,7 @@ any resolution. The Porosity tab shows one plot at a time behind a selector,
 so each gets the whole panel.
 
 The left-hand tool panels (Viewer, Metadata, Stats, Threshold, Binarise, Beam
-Hardening, Background, Reorient, Rotate, Crop) hold the settings each action
+Hardening, Background, Reorient, Rotate, Crop, Scan Correction) hold the settings each action
 uses. One grey level, set in the Threshold panel, feeds the porosity
 analysis, the background removal and the binarisation, so the three agree.
 
@@ -105,6 +106,54 @@ hardening and the tool reports that instead of producing a correction.
 The corrected volume is written slice by slice with the source affine,
 orientation and voxel spacing copied unchanged, so it stays registered with
 the original and with any boundary surfaces already exported.
+
+### Scan correction for materials with close grey values
+
+The Scan Correction tab is a second route from a raw scan to a binary volume,
+for scans where the scanner shifts the grey value by as much as the difference
+between two phases. It was written for micro-CT of 3D-printed concrete, where
+load-bearing matrix and unbonded particle bed lie a few hundred grey levels
+apart on a scale of tens of thousands. Each step writes a new file next to its
+input, and any selection of steps can be run.
+
+| Step | Command | What it does |
+|---|---|---|
+| 1 | `bin` | Averages blocks of voxels, for example 25 um to 50 um |
+| 2 | `axial` | Puts air and solid at the same grey level in every slice, removing the steps between stacked acquisitions |
+| 3 | `correct` | Removes the brightening against depth and the rings about the scanner axis, sets the background to 0 |
+| 4 | `threshold` | Takes the grey value below which a known fraction of the interior lies, and checks that fraction near the surface |
+| 5 | `binarize` | Writes 1 for load-bearing material and removes pieces that share no face with a body of at least 10 mm^3 |
+
+It differs from the Beam Hardening tab in three ways. The profile follows the
+mode of the solid peak and not the mean, so the amount of dark phase cannot
+move it. The correction scales the contrast above the air level and not the
+whole grey value. Depth is measured within the slice, one voxel at a time near
+the surface, and not fitted with a polynomial. Use one of the two, not both.
+
+Points to know:
+
+* The fraction in step 4 comes from a reference specimen. The default 0.409
+  belongs to one printed concrete. The binary volume separates load-bearing
+  from other material in the sense of that calibration; it is not a measured
+  porosity.
+* Check the ring centre in the Rings plot. It is the scanner axis, not the
+  middle of the specimen.
+* The defaults suit a 40 mm prism at 50 um. "Suggest from scan" adapts them to
+  other voxel sizes and shapes.
+* The voxels must have the same size in all directions and the file must be an
+  uncompressed `.nii`.
+* The orientation and position of the scan are kept in every file. A scan with
+  negative values gets a constant added, recorded as `grey_offset`.
+* These steps never use the GPU.
+
+The same steps without the window:
+
+```bash
+python -m niftitool.cli run --nifti scan.nii --segments 36.25,72.5,108.75,145
+python -m niftitool.cli run --nifti scan.nii --suggest --steps 2-5
+python -m niftitool.cli correct --nifti scan_bin2_znorm2.nii --ring-centre-near 958,895,12
+python -m niftitool.cli run --help
+```
 
 ### Pore threshold
 
@@ -399,6 +448,8 @@ are development tooling and are not part of this release.
 | `*_corrected.nii` | Beam-hardening-corrected volume, source affine preserved |
 | `*_beam_hardening_fit.json` | The cupping fit, reusable on other scans |
 | `*_porosity.json` | Threshold, sensitivity sweep, porosity and size statistics |
+| `*_bin2.nii`, `*_znorm2.nii`, `*_v4_corrected.nii` | Results of scan correction steps 1 to 3 |
+| `*_anchors.json`, `correction_params.json`, `surface_porosity_profile.json`, `pipeline_run.json` | Scan correction: axial map, depth and ring fit (reusable), threshold record, record of the run |
 | `*.stl` | One boundary-condition surface in NIfTI world coordinates |
 | `simulation_input.json` | Specimen bounding box, material, boundary conditions, solver and load stepping |
 | `export_info.json` | Preprocessing record: regions, thresholds, affine, rotations, corrections applied |
@@ -530,6 +581,7 @@ removing the partly written file.
 run.py                     entry point
 niftitool/
   config.py                theme, presets, limits
+  cli.py                   command line of the scan correction steps
   deps.py                  optional-import flags
   core/                    science, no GUI
     accel.py               GPU/CPU dispatch for the filter kernels
@@ -543,6 +595,7 @@ niftitool/
     report.py              multi-page PDF
     background.py          specimen detection and background removal
     envelope.py            radial specimen boundary, for scans inside a sleeve
+    ctchain/               scan correction: the five steps, their plots and settings
     volume_stream.py       slab-wise NIfTI reader and streaming writer
     label_stream.py        bit-packed masks, out-of-core connected components
     preview.py              resident decimated copy of the volume, for interactive viewing

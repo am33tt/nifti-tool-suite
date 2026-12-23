@@ -33,6 +33,7 @@ from .histogram_tab import HistogramTabMixin
 from .log_tab import LogTabMixin
 from .metadata_tab import MetadataTabMixin
 from .porosity_tab import PorosityTabMixin
+from .scan_correction_tab import ScanCorrectionMixin
 from .sim_export_actions import SimExportActionsMixin
 from .triplanar_tab import TriplanarMixin
 from .view3d_tab import View3DMixin
@@ -248,6 +249,7 @@ class NiftiApp(
     PorosityTabMixin,
     BeamHardeningTabMixin,
     BinarizeTabMixin,
+    ScanCorrectionMixin,
     MetadataTabMixin,
     ExportTabMixin,
     LogTabMixin,
@@ -490,6 +492,7 @@ class NiftiApp(
         'porosity':  'threshold',
         'beam_hardening': 'beam_hardening',
         'binarize':  'binarize',
+        'scan_correction': 'scan_correction',
         'metadata':  'metadata',
     }
 
@@ -852,6 +855,7 @@ class NiftiApp(
 
         # Build all tool panels (populates self._tool_panels)
         self._build_controls()
+        self._build_scan_correction_panel()
 
         # Tool navigation bar: one exclusive toggle per tool, in display order.
         tool_order = [
@@ -865,6 +869,7 @@ class NiftiApp(
             ("reorient",   "Reorient"),
             ("rotate",   "Rotate"),
             ("crop",     "Crop"),
+            ("scan_correction", "Scan Correction"),
         ]
 
         nav = QFrame(self)
@@ -970,12 +975,14 @@ class NiftiApp(
         self._porosity_tab = QWidget()
         self._binarize_tab = QWidget()
         self._beam_hardening_tab = QWidget()
+        self._scan_correction_tab = QWidget()
         self._metadata_tab = QWidget()
         self._export_tab = QWidget()
 
         for w in (self._triplanar_tab, self._viewer3d_tab, self._histogram_tab,
                   self._porosity_tab, self._binarize_tab,
-                  self._beam_hardening_tab, self._metadata_tab,
+                  self._beam_hardening_tab, self._scan_correction_tab,
+                  self._metadata_tab,
                   self._export_tab):
             w.setStyleSheet(f"background-color: {BG};")
 
@@ -985,6 +992,7 @@ class NiftiApp(
         nb.addTab(self._porosity_tab, "  Porosity  ")
         nb.addTab(self._binarize_tab, "  Binarise  ")
         nb.addTab(self._beam_hardening_tab, "  Beam Hardening  ")
+        nb.addTab(self._scan_correction_tab, "  Scan Correction  ")
         nb.addTab(self._metadata_tab, "  Metadata  ")
         nb.addTab(self._export_tab, "  Export  ")
 
@@ -997,6 +1005,7 @@ class NiftiApp(
             'porosity':  self._porosity_tab,
             'binarize':  self._binarize_tab,
             'beam_hardening': self._beam_hardening_tab,
+            'scan_correction': self._scan_correction_tab,
             'metadata':  self._metadata_tab,
             'export':    self._export_tab,
         }
@@ -1008,6 +1017,7 @@ class NiftiApp(
         self._build_porosity_tab(self._porosity_tab)
         self._build_binarize_tab(self._binarize_tab)
         self._build_beam_hardening_tab(self._beam_hardening_tab)
+        self._build_scan_correction_tab(self._scan_correction_tab)
         self._build_metadata_tab(self._metadata_tab)
         self._build_export_tab(self._export_tab)
 
